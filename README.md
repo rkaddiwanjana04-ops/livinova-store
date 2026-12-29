@@ -1,61 +1,122 @@
-# Livinova — Full-Stack Animated E-Commerce Web Application
+# Livinova — Online Lifestyle Store & Admin Dashboard
 
-A next-level animated storefront and admin portal built with **Next.js (App Router)**, **Tailwind CSS**, **Framer Motion**, and **Supabase** (Postgres + Storage), pre-loaded with all **378 Livinova Sri Lanka products** and **69 3D vector illustrations**.
+A modern, responsive e-commerce web application built for the Sri Lankan retail market with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, **Framer Motion**, and **Supabase**.
 
----
-
-## ✨ Key Features
-
-- **Animated Customer Storefront (`/`)**
-  - Interactive 3D Floating Hero Showcase with spring kinetic typography & aurora background
-  - 3D Cursor-Tracking Tilt & Spotlight Product Cards + Fly-to-Cart golden particle trail
-  - Sliding `layoutId` Category Filter Pills, Bento Department Grid, Max Price Slider & Top Picks toggle
-  - Quick-View Product Modal with quantity stepper, instant WhatsApp order & related recommendations
-  - Wishlist heart favorites persisted locally
-  - Slide-Over Cart Drawer with Bundle Milestone progress bar, confetti celebration, database order recording & 1-tap WhatsApp receipt checkout
-  - Smooth Dark / Light Mode toggle
-- **Full Admin Dashboard (`/admin`)**
-  - Password-protected login (`ADMIN_PASSWORD`, default locally: `livinova2026`)
-  - Add, edit, delete products, toggle **Top Pick** & **In Stock** status
-  - Upload real product photos directly (stored in Supabase Storage `product-images` bucket or `/public/uploads` locally)
-  - Track incoming customer WhatsApp orders & update status (`Pending` → `Confirmed` → `Dispatched` → `Delivered`)
-  - Update your Store WhatsApp Number, Announcement Banner & Delivery Notice live
-  - 1-Click **Sync / Seed 378 Products** to Supabase
+Customers can browse 378+ everyday products across 6 categories in LKR, search instantly, filter by budget, save favorites, and send itemized orders directly to **WhatsApp** without creating an account. Store owners get a password-protected **`/admin`** dashboard to manage inventory, upload product photos, track incoming orders, and configure store settings.
 
 ---
 
-## 🚀 Run Locally
+## Tech Stack
+
+- **Framework:** Next.js 15 (App Router, Server Components & API Routes)
+- **Language:** TypeScript
+- **Styling:** Tailwind CSS (Light & Dark mode support)
+- **Animations:** Framer Motion
+- **Icons:** Lucide React
+- **Database & Storage:** Supabase (PostgreSQL + Storage) with automatic local JSON fallback for development
+- **Deployment:** Vercel
+
+---
+
+## Key Features
+
+### Customer Storefront (`/`)
+- **Interactive Hero Showcase** — Auto-cycling category mood switcher (`Tech`, `Home`, `Care`, `Kids`) with smooth `layoutId` pill transitions, Ken Burns image motion, and floating quick-add product cards.
+- **Creative Side Category Selector** — Hover-expandable floating glass dock on desktop and a smooth slide-in category drawer on mobile and tablet.
+- **Instant Search & Filtering** — Keyboard-accessible search modal (`/` or `Ctrl+K`), live keyword/SKU search, budget quick filters (`Under Rs. 750`, `Under Rs. 1,000`, `Under Rs. 2,000`), and sorting.
+- **Product Discovery & Cart UX** — Scroll-reveal product shelves (`Featured Picks`, `Under Rs. 1,000`), quick-view modal with *"Frequently Bought Together"* pairing, wishlist saving, inline quantity steppers, slide-over cart drawer with bundle delivery progress bar, and an `Added · View cart` toast.
+- **Direct WhatsApp Checkout** — Automatically formats Sri Lankan phone numbers (`07X...` → `947X...`), records orders in the database, and opens WhatsApp with the full itemized receipt.
+- **Mobile-First & PWA Ready** — Responsive 2-column mobile grid, bottom navigation bar, sticky order bar, safe-area insets, and web app manifest.
+
+### Admin Dashboard (`/admin`)
+- **Protected Access** — Server-verified login via `ADMIN_PASSWORD`.
+- **Product Management** — Add, edit, delete products, adjust LKR prices & compare prices, toggle stock status and featured picks.
+- **Photo Uploads** — Upload real product images directly to Supabase Storage (`product-images` bucket) or `/public/uploads` locally.
+- **Order Tracking** — View submitted WhatsApp orders, update fulfillment status (`Pending` → `Confirmed` → `Dispatched` → `Delivered`), and message customers directly on WhatsApp.
+- **Store Settings & DB Sync** — Update your WhatsApp number, announcement text, and delivery threshold live, plus 1-click seeding of the 378-product catalog into Supabase.
+
+---
+
+## Project Structure
+
+```text
+├── public/
+│   ├── images/              # Curated category showcase imagery
+│   └── uploads/             # Local product photo uploads (gitignored)
+├── src/
+│   ├── app/
+│   │   ├── admin/           # Protected Admin Dashboard
+│   │   ├── api/             # REST API routes (products, orders, settings, upload, auth, seed)
+│   │   ├── globals.css      # Design tokens, animations & scrollbar styles
+│   │   ├── layout.tsx       # Root metadata, viewport & fonts
+│   │   ├── manifest.ts      # PWA web manifest
+│   │   └── page.tsx         # Server-rendered storefront entry
+│   ├── components/          # Modular UI components (Hero, SideDock, ProductCard, CartDrawer, etc.)
+│   ├── data/                # Seed catalog (378 products) & fallback vector artwork
+│   ├── lib/                 # Supabase client, DB helpers, auth, categories & WhatsApp URL builder
+│   └── types/               # Shared TypeScript interfaces
+├── supabase/
+│   └── schema.sql           # PostgreSQL tables, RLS policies & Storage bucket setup
+├── .env.example             # Environment variable template
+└── vercel.json              # Vercel deployment config
+```
+
+---
+
+## Local Development
 
 ```bash
+# 1. Install dependencies
 pnpm install
+
+# 2. (Optional) Copy environment variables
+cp .env.example .env.local
+
+# 3. Start development server
 pnpm dev
 ```
 
 - **Storefront:** http://localhost:3000
-- **Admin Panel:** http://localhost:3000/admin (Default password: `livinova2026`)
+- **Admin Dashboard:** http://localhost:3000/admin *(default local password: `livinova2026`)*
 
-> Works out-of-the-box locally using automatic JSON persistence (`src/data/local-db.json`) even before connecting Supabase!
+> No database setup is required to run locally — the app automatically uses local JSON persistence (`src/data/local-db.json`) until Supabase environment variables are provided.
 
 ---
 
-## ☁️ Free Hosting Guide (Vercel + Supabase)
+## Deployment (Vercel + Supabase)
 
-### Step 1: Set Up Free Supabase Database & Photo Storage
+### 1. Set Up Supabase
 1. Create a free project at [supabase.com](https://supabase.com).
-2. Open **SQL Editor** in Supabase, paste the contents of [`supabase/schema.sql`](./supabase/schema.sql), and click **Run**.
-3. Go to **Project Settings → API** and copy:
-   - `Project URL` → `NEXT_PUBLIC_SUPABASE_URL`
-   - `anon public` key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `service_role` secret key → `SUPABASE_SERVICE_ROLE_KEY`
+2. Open **SQL Editor**, paste [`supabase/schema.sql`](./supabase/schema.sql), and click **Run**.
+3. Copy your project credentials from **Project Settings → API**.
 
-### Step 2: Deploy Free on Vercel
-1. Push this folder to a GitHub repository (or run `npx vercel`).
-2. Import the repository at [vercel.com/new](https://vercel.com/new).
-3. Add these **Environment Variables** in Vercel:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `SUPABASE_SERVICE_ROLE_KEY`
-   - `ADMIN_PASSWORD` (choose your strong secret admin password)
-   - `NEXT_PUBLIC_WHATSAPP_NUMBER` (e.g. `94771234567`)
-4. Click **Deploy**!
-5. Visit `https://your-site.vercel.app/admin`, log in, go to **Settings & DB**, and click **Sync / Seed 378 Products** once to populate your live Supabase database.
+### 2. Deploy on Vercel
+1. Import this repository at [vercel.com/new](https://vercel.com/new).
+2. Add the following Environment Variables:
+
+| Variable | Description |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase Project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase `anon public` key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase `service_role` secret key |
+| `ADMIN_PASSWORD` | Strong password for `/admin` |
+| `NEXT_PUBLIC_WHATSAPP_NUMBER` | Store WhatsApp number (e.g. `94771234567`) |
+
+3. Click **Deploy**.
+4. Log in to `https://<your-domain>/admin`, open **Settings & DB**, and click **Sync / Seed 378 Products** once to populate Supabase.
+
+---
+
+## Scripts
+
+```bash
+pnpm dev     # Run development server
+pnpm build   # Build optimized production bundle
+pnpm start   # Start production server
+```
+
+---
+
+## License
+
+Built as a real-world portfolio e-commerce application for **Livinova Sri Lanka**.
