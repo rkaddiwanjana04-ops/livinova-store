@@ -1,122 +1,174 @@
-# Livinova — Online Lifestyle Store & Admin Dashboard
+# Livinova Store
 
-A modern, responsive e-commerce web application built for the Sri Lankan retail market with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, **Framer Motion**, and **Supabase**.
+[![CI](https://github.com/rkaddiwanjana04-ops/livinova-store/actions/workflows/ci.yml/badge.svg)](https://github.com/rkaddiwanjana04-ops/livinova-store/actions/workflows/ci.yml)
+[![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=next.js)](https://nextjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Storage-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-slate.svg)](./LICENSE)
 
-Customers can browse 378+ everyday products across 6 categories in LKR, search instantly, filter by budget, save favorites, and send itemized orders directly to **WhatsApp** without creating an account. Store owners get a password-protected **`/admin`** dashboard to manage inventory, upload product photos, track incoming orders, and configure store settings.
+Full-stack e-commerce storefront and inventory management portal built with **Next.js 15 (App Router)**, **TypeScript**, **Tailwind CSS**, **Framer Motion**, and **Supabase** — designed around the real-world Sri Lankan WhatsApp-first retail workflow.
 
----
-
-## Tech Stack
-
-- **Framework:** Next.js 15 (App Router, Server Components & API Routes)
-- **Language:** TypeScript
-- **Styling:** Tailwind CSS (Light & Dark mode support)
-- **Animations:** Framer Motion
-- **Icons:** Lucide React
-- **Database & Storage:** Supabase (PostgreSQL + Storage) with automatic local JSON fallback for development
-- **Deployment:** Vercel
+**Live Storefront:** [livinova-store.netlify.app](https://livinova-store.netlify.app) · **Admin Portal:** `/admin`
 
 ---
 
-## Key Features
+## Why This Project Exists
+
+Many small and mid-sized retailers in Sri Lanka lose mobile shoppers at checkout due to forced account creation and card-only forms. **Livinova** solves this by combining a fast, browseable catalog (378+ SKUs across 6 departments) with **persistent order capture in PostgreSQL** and **one-tap WhatsApp checkout** — giving customers a zero-friction buying flow and giving store owners a clean operational dashboard.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U[Customer / Mobile Browser] -->|Browse & Checkout| N[Next.js 15 App Router]
+    A[Store Admin] -->|/admin Dashboard| N
+    N -->|REST API Routes| AUTH[HMAC Auth Middleware]
+    AUTH -->|Server-only Credentials| DB[(Supabase PostgreSQL)]
+    AUTH -->|Product Photo Uploads| ST[(Supabase Storage)]
+    N -->|No Env Keys / Local Dev| FS[(JSON Fallback Store)]
+    U -->|Prefilled Receipt| WA[WhatsApp Order Chat]
+```
+
+### Engineering & Security Decisions
+
+| Area | Implementation |
+| --- | --- |
+| **Admin Authentication** | Stateless **HMAC-SHA256 signed `HttpOnly` session cookies** with 7-day expiry (`src/lib/admin-auth.ts`). Raw admin passwords are never persisted in cookies. |
+| **Constant-Time Verification** | Uses Node `crypto.timingSafeEqual` for password and signature verification to mitigate timing side-channel attacks. |
+| **Fail-Closed Production** | `ADMIN_PASSWORD` is strictly required in production (`NODE_ENV=production`); no weak fallback credential is accepted. |
+| **Secret Isolation** | All database mutations and file uploads execute server-side in Next.js Route Handlers. Service/secret keys are never exposed to client bundles. |
+| **Row Level Security** | `supabase/schema.sql` enables RLS with least-privilege policies (public read on catalog/settings, public insert on orders, public read on product images). |
+| **Graceful Degradation** | When Supabase environment variables are absent during local development, the data layer transparently falls back to local JSON persistence (`src/data/local-db.json`). |
+| **CI Verification** | GitHub Actions runs frozen-lockfile install, strict TypeScript checking (`tsc --noEmit`), and a full production build on every push and pull request. |
+
+---
+
+## Features
 
 ### Customer Storefront (`/`)
-- **Interactive Hero Showcase** — Auto-cycling category mood switcher (`Tech`, `Home`, `Care`, `Kids`) with smooth `layoutId` pill transitions, Ken Burns image motion, and floating quick-add product cards.
-- **Creative Side Category Selector** — Hover-expandable floating glass dock on desktop and a smooth slide-in category drawer on mobile and tablet.
-- **Instant Search & Filtering** — Keyboard-accessible search modal (`/` or `Ctrl+K`), live keyword/SKU search, budget quick filters (`Under Rs. 750`, `Under Rs. 1,000`, `Under Rs. 2,000`), and sorting.
-- **Product Discovery & Cart UX** — Scroll-reveal product shelves (`Featured Picks`, `Under Rs. 1,000`), quick-view modal with *"Frequently Bought Together"* pairing, wishlist saving, inline quantity steppers, slide-over cart drawer with bundle delivery progress bar, and an `Added · View cart` toast.
-- **Direct WhatsApp Checkout** — Automatically formats Sri Lankan phone numbers (`07X...` → `947X...`), records orders in the database, and opens WhatsApp with the full itemized receipt.
-- **Mobile-First & PWA Ready** — Responsive 2-column mobile grid, bottom navigation bar, sticky order bar, safe-area insets, and web app manifest.
+- **Interactive Hero Stage** — Category switcher (`Tech`, `Home`, `Care`, `Kids`) with Framer Motion `layoutId` transitions, subtle Ken Burns image motion, and floating quick-add cards.
+- **Side Category Navigation** — Hover-expandable floating category rail on desktop (`xl+`) and a slide-in animated drawer on mobile/tablet.
+- **Search & Discovery** — Keyboard-driven search modal (`/` or `Ctrl+K`), live SKU/keyword filtering, budget tiers (`Under Rs. 750`, `Under Rs. 1,000`, `Under Rs. 2,000`), and multi-criteria sorting.
+- **Conversion-Focused Cart UX** — Quick-view modal with *"Frequently Bought Together"* pairing, persistent wishlist, inline quantity steppers, slide-over cart drawer with bundle-delivery progress bar, and automatic Sri Lankan phone normalization (`07X...` → `947X...`) for WhatsApp checkout.
+- **Mobile-First & PWA** — Responsive 2-column mobile grid, bottom navigation dock, iOS safe-area handling, and web app manifest.
 
 ### Admin Dashboard (`/admin`)
-- **Protected Access** — Server-verified login via `ADMIN_PASSWORD`.
-- **Product Management** — Add, edit, delete products, adjust LKR prices & compare prices, toggle stock status and featured picks.
-- **Photo Uploads** — Upload real product images directly to Supabase Storage (`product-images` bucket) or `/public/uploads` locally.
-- **Order Tracking** — View submitted WhatsApp orders, update fulfillment status (`Pending` → `Confirmed` → `Dispatched` → `Delivered`), and message customers directly on WhatsApp.
-- **Store Settings & DB Sync** — Update your WhatsApp number, announcement text, and delivery threshold live, plus 1-click seeding of the 378-product catalog into Supabase.
+- **Catalog CRUD** — Create, edit, and delete products with LKR pricing, compare-at prices, categories, stock flags, and featured toggles.
+- **Image Uploads** — Upload product photos directly to Supabase Storage (`product-images` bucket) with automatic fallback to `/public/uploads` in local development.
+- **Order Operations** — Track incoming WhatsApp orders, update fulfillment states (`Pending` → `Confirmed` → `Dispatched` → `Delivered`), and open customer follow-up chats in one click.
+- **Runtime Configuration** — Manage announcement copy, WhatsApp number, and delivery thresholds from the UI, plus 1-click catalog seeding to Supabase.
+
+---
+
+## API Reference
+
+| Method | Endpoint | Access | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/products` | Public | Fetch full product catalog |
+| `POST` | `/api/products` | Admin | Create or upsert a product |
+| `PATCH` | `/api/products/[id]` | Admin | Update price, stock, photo, or metadata |
+| `DELETE` | `/api/products/[id]` | Admin | Remove a product |
+| `POST` | `/api/orders` | Public | Persist a customer order before WhatsApp handoff |
+| `GET` | `/api/orders` | Admin | List orders (newest first) |
+| `PATCH` | `/api/orders/[id]` | Admin | Update order fulfillment status |
+| `DELETE` | `/api/orders/[id]` | Admin | Delete an order record |
+| `GET` | `/api/settings` | Public | Read storefront configuration |
+| `PUT` | `/api/settings` | Admin | Update storefront configuration |
+| `POST` | `/api/upload` | Admin | Upload product image to Storage |
+| `POST` / `DELETE` | `/api/admin/auth` | Public | Issue / clear signed admin session cookie |
+| `POST` | `/api/admin/seed` | Admin | Seed default 378-SKU catalog into active DB |
 
 ---
 
 ## Project Structure
 
 ```text
+├── .github/workflows/
+│   └── ci.yml               # Automated typecheck & build pipeline
 ├── public/
-│   ├── images/              # Curated category showcase imagery
-│   └── uploads/             # Local product photo uploads (gitignored)
+│   ├── images/              # Curated showcase imagery
+│   └── uploads/             # Local upload target (gitignored)
 ├── src/
 │   ├── app/
-│   │   ├── admin/           # Protected Admin Dashboard
-│   │   ├── api/             # REST API routes (products, orders, settings, upload, auth, seed)
-│   │   ├── globals.css      # Design tokens, animations & scrollbar styles
+│   │   ├── admin/           # Protected admin dashboard
+│   │   ├── api/             # Server-side REST API handlers
+│   │   ├── globals.css      # Design tokens & motion utilities
 │   │   ├── layout.tsx       # Root metadata, viewport & fonts
-│   │   ├── manifest.ts      # PWA web manifest
+│   │   ├── manifest.ts      # PWA manifest
 │   │   └── page.tsx         # Server-rendered storefront entry
-│   ├── components/          # Modular UI components (Hero, SideDock, ProductCard, CartDrawer, etc.)
-│   ├── data/                # Seed catalog (378 products) & fallback vector artwork
-│   ├── lib/                 # Supabase client, DB helpers, auth, categories & WhatsApp URL builder
-│   └── types/               # Shared TypeScript interfaces
+│   ├── components/          # Modular storefront & overlay components
+│   ├── data/                # Seed catalog (378 SKUs) & SVG fallback artwork
+│   ├── lib/                 # Auth, Supabase client, DB adapter & helpers
+│   └── types/               # Shared domain TypeScript interfaces
 ├── supabase/
-│   └── schema.sql           # PostgreSQL tables, RLS policies & Storage bucket setup
-├── .env.example             # Environment variable template
-└── vercel.json              # Vercel deployment config
+│   └── schema.sql           # Postgres schema, RLS policies & storage bucket
+├── .env.example             # Documented environment variable template
+└── vercel.json              # Deployment configuration
 ```
 
 ---
 
-## Local Development
+## Getting Started
+
+### Prerequisites
+- Node.js 20+
+- `pnpm` 10+
+
+### Local Setup
 
 ```bash
-# 1. Install dependencies
+git clone https://github.com/rkaddiwanjana04-ops/livinova-store.git
+cd livinova-store
 pnpm install
-
-# 2. (Optional) Copy environment variables
 cp .env.example .env.local
-
-# 3. Start development server
 pnpm dev
 ```
 
-- **Storefront:** http://localhost:3000
-- **Admin Dashboard:** http://localhost:3000/admin *(default local password: `livinova2026`)*
+- Storefront: `http://localhost:3000`
+- Admin Dashboard: `http://localhost:3000/admin` (local dev default password: `livinova2026` unless `ADMIN_PASSWORD` is set in `.env.local`)
 
-> No database setup is required to run locally — the app automatically uses local JSON persistence (`src/data/local-db.json`) until Supabase environment variables are provided.
+### Environment Variables
 
----
+| Variable | Required in Prod | Purpose |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Yes | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Supabase publishable / anon key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes | Supabase secret / service role key (server-only) |
+| `ADMIN_PASSWORD` | Yes | Password used to authenticate `/admin` |
+| `ADMIN_SESSION_SECRET` | Optional | Explicit HMAC signing secret for admin session cookies |
+| `NEXT_PUBLIC_WHATSAPP_NUMBER` | Yes | Merchant WhatsApp number (e.g. `94771234567`) |
 
-## Deployment (Vercel + Supabase)
+> Never commit `.env` or `.env.local` files. All secrets are configured via your hosting provider's environment settings.
 
-### 1. Set Up Supabase
-1. Create a free project at [supabase.com](https://supabase.com).
-2. Open **SQL Editor**, paste [`supabase/schema.sql`](./supabase/schema.sql), and click **Run**.
-3. Copy your project credentials from **Project Settings → API**.
-
-### 2. Deploy on Vercel
-1. Import this repository at [vercel.com/new](https://vercel.com/new).
-2. Add the following Environment Variables:
-
-| Variable | Description |
-| --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase Project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase `anon public` key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase `service_role` secret key |
-| `ADMIN_PASSWORD` | Strong password for `/admin` |
-| `NEXT_PUBLIC_WHATSAPP_NUMBER` | Store WhatsApp number (e.g. `94771234567`) |
-
-3. Click **Deploy**.
-4. Log in to `https://<your-domain>/admin`, open **Settings & DB**, and click **Sync / Seed 378 Products** once to populate Supabase.
+### Database Initialization (Supabase)
+1. Create a Supabase project and run [`supabase/schema.sql`](./supabase/schema.sql) in the SQL Editor.
+2. Configure the environment variables above in **Netlify** or **Vercel**.
+3. Deploy, sign in to `/admin`, and trigger **Settings & DB → Sync / Seed 378 Products** once.
 
 ---
 
 ## Scripts
 
 ```bash
-pnpm dev     # Run development server
-pnpm build   # Build optimized production bundle
-pnpm start   # Start production server
+pnpm dev                # Start local development server
+pnpm exec tsc --noEmit  # Run strict TypeScript type checking
+pnpm run build          # Build production bundle
+pnpm start              # Run production server
 ```
+
+---
+
+## Roadmap
+
+- [ ] Customer order status lookup by order ID (`LV-XXXXXX`)
+- [ ] CSV bulk product import/export in `/admin`
+- [ ] Automated unit & E2E tests (Vitest + Playwright)
+- [ ] Optional PayHere card payment integration alongside Cash on Delivery
 
 ---
 
 ## License
 
-Built as a real-world portfolio e-commerce application for **Livinova Sri Lanka**.
+Released under the [MIT License](./LICENSE).
