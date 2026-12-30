@@ -174,11 +174,13 @@ export default function AdminDashboardPage() {
       }
       await fetchAllAdminData(loginInput);
     } else {
-      setAuthError("Incorrect admin password. (Default: livinova2026)");
+      const data = await res.json().catch(() => null);
+      setAuthError(data?.error || "Incorrect password. Please try again.");
     }
   }
 
-  function handleLogout() {
+  async function handleLogout() {
+    await fetch("/api/admin/auth", { method: "DELETE" }).catch(() => {});
     setIsAuthed(false);
     setAdminPass("");
     try {
