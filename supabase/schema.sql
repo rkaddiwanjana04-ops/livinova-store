@@ -77,3 +77,14 @@ drop policy if exists "Public can view product images" on storage.objects;
 create policy "Public can view product images"
   on storage.objects for select
   using (bucket_id = 'product-images');
+
+-- 6. Explicit API Role Grants (required when auto-grant is disabled in Supabase)
+grant usage on schema public to anon, authenticated, service_role;
+
+grant select on table public.products to anon, authenticated;
+grant select on table public.store_settings to anon, authenticated;
+grant insert on table public.orders to anon, authenticated;
+
+grant all privileges on table public.products to service_role;
+grant all privileges on table public.orders to service_role;
+grant all privileges on table public.store_settings to service_role;
