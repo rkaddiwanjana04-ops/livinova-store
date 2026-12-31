@@ -37,8 +37,8 @@ const MOOD_TABS: {
     accentWord: "daily gear.",
     subtitle:
       "Wireless earbuds, smart watches, rechargeable desk lamps, and fast cables checked before packing.",
-    bannerImg: "/images/cat-electronics.jpg",
-    glowClass: "from-indigo-200/60 via-cyan-100/40 to-transparent",
+    bannerImg: "/images/hero-tech.jpg",
+    glowClass: "from-cyan-300/55 via-teal-200/40 to-transparent",
     preferredKeywords: ["earbud", "watch", "speaker", "lamp", "fan"],
   },
   {
@@ -49,9 +49,8 @@ const MOOD_TABS: {
     accentWord: "every room.",
     subtitle:
       "Space-saving organizers, quick kitchen choppers, and tidy daily helpers delivered to your door in Sri Lanka.",
-    bannerImg:
-      "https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=1200&q=85",
-    glowClass: "from-amber-200/55 via-rose-100/40 to-transparent",
+    bannerImg: "/images/hero-home.jpg",
+    glowClass: "from-amber-200/60 via-teal-100/40 to-transparent",
     preferredKeywords: ["chopper", "tumbler", "bottle", "organizer", "mug"],
   },
   {
@@ -62,9 +61,8 @@ const MOOD_TABS: {
     accentWord: "better mornings.",
     subtitle:
       "Cordless trimmers, hair dryers, facial rollers, and travel brush kits at honest rupee prices.",
-    bannerImg:
-      "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=1200&q=85",
-    glowClass: "from-rose-200/60 via-pink-100/40 to-transparent",
+    bannerImg: "/images/hero-care.jpg",
+    glowClass: "from-emerald-200/60 via-amber-100/45 to-transparent",
     preferredKeywords: ["brush", "roller", "dryer", "trimmer", "mirror"],
   },
   {
@@ -75,9 +73,8 @@ const MOOD_TABS: {
     accentWord: "for little ones.",
     subtitle:
       "LCD writing tablets, lunch bags, adorable lamps, and playful everyday essentials.",
-    bannerImg:
-      "https://images.unsplash.com/photo-1596461404969-9ae70f2830c1?auto=format&fit=crop&w=1200&q=85",
-    glowClass: "from-sky-200/60 via-amber-100/40 to-transparent",
+    bannerImg: "/images/hero-kids.jpg",
+    glowClass: "from-sky-200/65 via-amber-100/40 to-transparent",
     preferredKeywords: ["umbrella", "tablet", "lunch", "watch", "toy"],
   },
 ];
