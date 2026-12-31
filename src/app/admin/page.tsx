@@ -40,6 +40,7 @@ import {
 } from "@/lib/categories";
 import { ARTWORK_KEYS, getArtworkDataUri } from "@/lib/artwork";
 import { ProductVisual } from "@/components/ProductVisual";
+import { compressImageToWebP, formatBytes } from "@/lib/image-compress";
 
 const EMPTY_PRODUCT: Product = {
   id: "",
@@ -104,6 +105,19 @@ export default function AdminDashboardPage() {
   const [isNewProduct, setIsNewProduct] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [savingProduct, setSavingProduct] = useState(false);
+  const [optimizeState, setOptimizeState] = useState<{
+    running: boolean;
+    done: number;
+    total: number;
+    savedBytes: number;
+    currentName: string;
+  }>({
+    running: false,
+    done: 0,
+    total: 0,
+    savedBytes: 0,
+    currentName: "",
+  });
 
   function showToast(msg: string) {
     setToast(msg);
@@ -194,8 +208,25 @@ export default function AdminDashboardPage() {
     if (!editingProduct) return;
     setUploadingPhoto(true);
     try {
+      let fileToUpload = file;
+      let savingsLabel = "";
+      try {
+        const compressed = await compressImageToWebP(
+          file,
+          editingProduct.code || file.name,
+          1080,
+          0.82
+        );
+        if (compressed.compressedBytes < file.size) {
+          fileToUpload = compressed.file;
+          savingsLabel = ` (${formatBytes(file.size)} → ${formatBytes(compressed.compressedBytes)})`;
+        }
+      } catch {
+        // Fallback to original file if browser cannot decode/compress it
+      }
+
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", fileToUpload);
 
       const res = await fetch("/api/upload", {
         method: "POST",
@@ -209,12 +240,130 @@ export default function AdminDashboardPage() {
         ...editingProduct,
         imageUrl: data.url,
       });
-      showToast("Product photo uploaded!");
+      showToast(`Photo uploaded${savingsLabel}!`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Upload failed");
     } finally {
       setUploadingPhoto(false);
     }
+  }
+
+  async function handleOptimizeExistingImages() {
+    const targets = products.filter((p) => {
+      const url = (p.imageUrl || "").toLowerCase();
+      return (
+        url.includes("supabase.co/storage") &&
+        !url.endsWith(".webp")
+      );
+    });
+
+    if (targets.length === 0) {
+      showToast("All Supabase images are already optimized as WebP!");
+      return;
+    }
+
+    if (
+      !window.confirm(
+        `Compress ${targets.length} large product images into crisp WebP (~100–150 KB each)? Your posters stay sharp and load much faster.`
+      )
+    ) {
+      return;
+    }
+
+    setOptimizeState({
+      running: true,
+      done: 0,
+      total: targets.length,
+      savedBytes: 0,
+      currentName: "",
+    });
+
+    let done = 0;
+    let savedBytes = 0;
+    let failed = 0;
+
+    for (const product of targets) {
+      setOptimizeState({
+        running: true,
+        done,
+        total: targets.length,
+        savedBytes,
+        currentName: product.name,
+      });
+
+      try {
+        const imgRes = await fetch(product.imageUrl || "", {
+          mode: "cors",
+          cache: "no-store",
+        });
+        if (!imgRes.ok) throw new Error("Fetch failed");
+        const origBlob = await imgRes.blob();
+
+        const compressed = await compressImageToWebP(
+          origBlob,
+          product.code,
+          1080,
+          0.82
+        );
+
+        // Only replace if meaningfully smaller
+        if (compressed.compressedBytes < origBlob.size * 0.85) {
+          const formData = new FormData();
+          formData.append("file", compressed.file);
+
+          const upRes = await fetch("/api/upload", {
+            method: "POST",
+            headers: { "x-admin-password": adminPass },
+            body: formData,
+          });
+          const upData = await upRes.json();
+          if (!upRes.ok || !upData.url) throw new Error("Upload failed");
+
+          const patchRes = await fetch(
+            `/api/products/${encodeURIComponent(product.id)}`,
+            {
+              method: "PATCH",
+              headers: {
+                "Content-Type": "application/json",
+                "x-admin-password": adminPass,
+              },
+              body: JSON.stringify({ imageUrl: upData.url }),
+            }
+          );
+          if (!patchRes.ok) throw new Error("DB update failed");
+
+          savedBytes += origBlob.size - compressed.compressedBytes;
+          setProducts((prev) =>
+            prev.map((p) =>
+              p.id === product.id ? { ...p, imageUrl: upData.url } : p
+            )
+          );
+        }
+      } catch {
+        failed += 1;
+      }
+
+      done += 1;
+      setOptimizeState({
+        running: true,
+        done,
+        total: targets.length,
+        savedBytes,
+        currentName: product.name,
+      });
+    }
+
+    setOptimizeState({
+      running: false,
+      done,
+      total: targets.length,
+      savedBytes,
+      currentName: "",
+    });
+
+    showToast(
+      `Optimized ${done - failed}/${targets.length} images • Saved ${formatBytes(savedBytes)}!`
+    );
   }
 
   async function handleSaveProduct(e: React.FormEvent) {
@@ -999,32 +1148,106 @@ export default function AdminDashboardPage() {
               </button>
             </form>
 
-            {/* Database Sync Card */}
-            <div className="rounded-3xl bg-white dark:bg-[#131735] border border-slate-200 dark:border-slate-800 p-6 space-y-4 shadow-sm">
-              <div className="w-11 h-11 rounded-2xl bg-indigo-50 dark:bg-indigo-950 text-orange-600 dark:text-amber-300 grid place-items-center">
-                <Database className="w-5 h-5" />
-              </div>
-              <h3 className="font-display text-lg font-extrabold">
-                Database Connection
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                Current Mode:{" "}
-                <strong className="text-slate-900 dark:text-white uppercase">
-                  {settings.storageMode || "local"}
-                </strong>
-                . When deployed on Vercel with Supabase environment variables
-                configured, click below once to push all 378 catalog products
-                into your Supabase Postgres database.
-              </p>
+            {/* Database Sync & Image Optimizer Cards */}
+            <div className="space-y-6">
+              <div className="rounded-3xl bg-white dark:bg-[#131735] border border-slate-200 dark:border-slate-800 p-6 space-y-4 shadow-sm">
+                <div className="w-11 h-11 rounded-2xl bg-teal-50 dark:bg-teal-950 text-teal-600 dark:text-teal-300 grid place-items-center">
+                  <ImagePlus className="w-5 h-5" />
+                </div>
+                <h3 className="font-display text-lg font-extrabold">
+                  Image Size Optimizer
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Compresses large uploaded product photos (2+ MB JPEGs) into
+                  sharp WebP (~100–150 KB each) right in your browser so mobile
+                  shoppers load the store much faster.
+                  <br />
+                  <strong className="text-slate-900 dark:text-white">
+                    {
+                      products.filter((p) => {
+                        const u = (p.imageUrl || "").toLowerCase();
+                        return (
+                          u.includes("supabase.co/storage") &&
+                          !u.endsWith(".webp")
+                        );
+                      }).length
+                    }{" "}
+                    non-WebP image(s)
+                  </strong>{" "}
+                  ready to compress.
+                </p>
 
-              <button
-                type="button"
-                onClick={handleSeedDatabase}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-amber-400 hover:bg-amber-300 text-stone-950 font-extrabold px-5 py-3 text-xs shadow"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>Sync / Seed 378 Products</span>
-              </button>
+                {optimizeState.running && (
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                      <span>
+                        {optimizeState.done}/{optimizeState.total} done
+                      </span>
+                      <span className="text-teal-600">
+                        Saved {formatBytes(optimizeState.savedBytes)}
+                      </span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                      <div
+                        className="h-full bg-teal-600 transition-all duration-300"
+                        style={{
+                          width: `${
+                            optimizeState.total > 0
+                              ? Math.round(
+                                  (optimizeState.done / optimizeState.total) *
+                                    100
+                                )
+                              : 0
+                          }%`,
+                        }}
+                      />
+                    </div>
+                    <p className="text-[11px] text-slate-400 truncate">
+                      Compressing: {optimizeState.currentName}
+                    </p>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  disabled={optimizeState.running}
+                  onClick={handleOptimizeExistingImages}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-teal-600 hover:bg-teal-500 disabled:opacity-60 text-white font-extrabold px-5 py-3 text-xs shadow"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>
+                    {optimizeState.running
+                      ? "Optimizing..."
+                      : "Compress All Uploaded Images"}
+                  </span>
+                </button>
+              </div>
+
+              <div className="rounded-3xl bg-white dark:bg-[#131735] border border-slate-200 dark:border-slate-800 p-6 space-y-4 shadow-sm">
+                <div className="w-11 h-11 rounded-2xl bg-indigo-50 dark:bg-indigo-950 text-orange-600 dark:text-amber-300 grid place-items-center">
+                  <Database className="w-5 h-5" />
+                </div>
+                <h3 className="font-display text-lg font-extrabold">
+                  Database Connection
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Current Mode:{" "}
+                  <strong className="text-slate-900 dark:text-white uppercase">
+                    {settings.storageMode || "local"}
+                  </strong>
+                  . Only use the button below on a brand-new empty database —
+                  running it again will overwrite your custom product edits.
+                </p>
+
+                <button
+                  type="button"
+                  onClick={handleSeedDatabase}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-amber-400 hover:bg-amber-300 text-stone-950 font-extrabold px-5 py-3 text-xs shadow"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>Sync / Seed 378 Products</span>
+                </button>
+              </div>
             </div>
           </div>
         )}
