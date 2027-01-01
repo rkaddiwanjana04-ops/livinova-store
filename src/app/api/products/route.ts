@@ -1,11 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createOrUpdateProduct, getAllProducts } from "@/lib/db";
 import { verifyAdminRequest } from "@/lib/admin-auth";
+import { isStorefrontVisible } from "@/lib/categories";
 import { Product } from "@/types/store";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    const products = await getAllProducts();
+    const includeHidden =
+      req.nextUrl.searchParams.get("includeHidden") === "true" &&
+      verifyAdminRequest(req);
+    const allProducts = await getAllProducts();
+    const products = includeHidden
+      ? allProducts
+      : allProducts.filter(isStorefrontVisible);
     return NextResponse.json({ products });
   } catch (err) {
     return NextResponse.json(

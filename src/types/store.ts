@@ -17,6 +17,7 @@ export interface Product {
   iconKey: string;
   imageUrl?: string;
   inStock: boolean;
+  hidden?: boolean;
   badge?: string;
   description?: string;
   createdAt?: string;

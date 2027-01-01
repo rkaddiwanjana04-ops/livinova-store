@@ -70,7 +70,37 @@ function writeLocalDB(db: LocalDB): void {
   }
 }
 
+const HIDDEN_PREFIX = "__HIDDEN__:";
+const VISIBLE_PREFIX = "__VISIBLE__:";
+
+function decodeBadgeAndVisibility(raw: unknown): {
+  badge: string;
+  hidden?: boolean;
+} {
+  const str = raw ? String(raw) : "";
+  if (str.startsWith(HIDDEN_PREFIX)) {
+    return { badge: str.slice(HIDDEN_PREFIX.length), hidden: true };
+  }
+  if (str.startsWith(VISIBLE_PREFIX)) {
+    return { badge: str.slice(VISIBLE_PREFIX.length), hidden: false };
+  }
+  return { badge: str, hidden: undefined };
+}
+
+function encodeBadgeWithVisibility(
+  badge: string | undefined,
+  hidden: boolean | undefined
+): string {
+  const clean = (badge || "")
+    .replace(/^__HIDDEN__:/, "")
+    .replace(/^__VISIBLE__:/, "");
+  if (hidden === true) return `${HIDDEN_PREFIX}${clean}`;
+  if (hidden === false) return `${VISIBLE_PREFIX}${clean}`;
+  return clean;
+}
+
 function mapRowToProduct(row: Record<string, unknown>): Product {
+  const { badge, hidden } = decodeBadgeAndVisibility(row.badge);
   return {
     id: String(row.id || row.code),
     code: String(row.code),
@@ -85,7 +115,8 @@ function mapRowToProduct(row: Record<string, unknown>): Product {
     iconKey: String(row.icon_key || "sparkles"),
     imageUrl: row.image_url ? String(row.image_url) : "",
     inStock: row.in_stock !== undefined ? Boolean(row.in_stock) : true,
-    badge: row.badge ? String(row.badge) : "",
+    hidden,
+    badge,
     description: row.description ? String(row.description) : "",
     createdAt: row.created_at ? String(row.created_at) : undefined,
   };
@@ -105,7 +136,7 @@ function mapProductToRow(product: Product) {
     icon_key: product.iconKey || "sparkles",
     image_url: product.imageUrl || "",
     in_stock: product.inStock ?? true,
-    badge: product.badge || "",
+    badge: encodeBadgeWithVisibility(product.badge, product.hidden),
     description: product.description || "",
   };
 }

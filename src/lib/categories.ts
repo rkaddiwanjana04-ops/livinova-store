@@ -1,4 +1,4 @@
-import { CategoryName } from "@/types/store";
+import { CategoryName, Product } from "@/types/store";
 
 export interface CategoryMeta {
   name: CategoryName;
@@ -126,4 +126,26 @@ export function buildWhatsAppUrl(
     return `https://wa.me/${digits}?text=${encoded}`;
   }
   return `https://api.whatsapp.com/send?text=${encoded}`;
+}
+
+/**
+ * True when the product has a real uploaded/custom photo instead of a stock placeholder.
+ */
+export function hasCustomProductPhoto(product: Product): boolean {
+  const url = (product.imageUrl || "").trim().toLowerCase();
+  if (!url) return false;
+  if (url.includes("images.unsplash.com")) return false;
+  return true;
+}
+
+/**
+ * Determines whether a product is visible on the public storefront:
+ * - Explicitly hidden (`hidden === true`) -> hidden
+ * - Explicitly shown (`hidden === false`) -> visible
+ * - Unedited default (`hidden === undefined`) -> visible only when it has a custom uploaded photo
+ */
+export function isStorefrontVisible(product: Product): boolean {
+  if (product.hidden === true) return false;
+  if (product.hidden === false) return true;
+  return hasCustomProductPhoto(product);
 }

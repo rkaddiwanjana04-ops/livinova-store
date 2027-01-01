@@ -9,6 +9,8 @@ import {
   Database,
   Edit3,
   ExternalLink,
+  Eye,
+  EyeOff,
   ImagePlus,
   Lock,
   LogOut,
@@ -37,6 +39,8 @@ import {
   buildWhatsAppUrl,
   CATEGORY_LIST,
   formatLKR,
+  hasCustomProductPhoto,
+  isStorefrontVisible,
 } from "@/lib/categories";
 import { ARTWORK_KEYS, getArtworkDataUri } from "@/lib/artwork";
 import { ProductVisual } from "@/components/ProductVisual";
@@ -98,6 +102,9 @@ export default function AdminDashboardPage() {
   // Product Filters
   const [query, setQuery] = useState("");
   const [catFilter, setCatFilter] = useState<"All" | CategoryName>("All");
+  const [visFilter, setVisFilter] = useState<"all" | "visible" | "hidden">(
+    "all"
+  );
   const [pageLimit, setPageLimit] = useState(30);
 
   // Add/Edit Product Modal
@@ -129,7 +136,7 @@ export default function AdminDashboardPage() {
     try {
       const headers = { "x-admin-password": password };
       const [prodRes, ordRes, setRes] = await Promise.all([
-        fetch("/api/products"),
+        fetch("/api/products?includeHidden=true", { headers }),
         fetch("/api/orders", { headers }),
         fetch("/api/settings"),
       ]);
@@ -239,6 +246,7 @@ export default function AdminDashboardPage() {
       setEditingProduct({
         ...editingProduct,
         imageUrl: data.url,
+        hidden: editingProduct.hidden === true ? true : false,
       });
       showToast(`Photo uploaded${savingsLabel}!`);
     } catch (err) {
@@ -525,10 +533,44 @@ export default function AdminDashboardPage() {
     }
   }
 
+  async function handleToggleVisibility(product: Product) {
+    const currentlyVisible = isStorefrontVisible(product);
+    const nextHidden = currentlyVisible; // if visible -> hide, if hidden -> show
+
+    setProducts((prev) =>
+      prev.map((p) =>
+        p.id === product.id ? { ...p, hidden: nextHidden } : p
+      )
+    );
+
+    const res = await fetch(`/api/products/${encodeURIComponent(product.id)}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "x-admin-password": adminPass,
+      },
+      body: JSON.stringify({ hidden: nextHidden }),
+    });
+
+    if (res.ok) {
+      showToast(
+        nextHidden
+          ? `"${product.name}" hidden from website`
+          : `"${product.name}" is now visible on website`
+      );
+    } else {
+      showToast("Could not update visibility");
+      fetchAllAdminData(adminPass);
+    }
+  }
+
   const filteredProducts = useMemo(() => {
     const q = query.toLowerCase().trim();
     return products.filter((p) => {
       if (catFilter !== "All" && p.category !== catFilter) return false;
+      const visible = isStorefrontVisible(p);
+      if (visFilter === "visible" && !visible) return false;
+      if (visFilter === "hidden" && visible) return false;
       if (
         q &&
         !p.name.toLowerCase().includes(q) &&
@@ -537,7 +579,13 @@ export default function AdminDashboardPage() {
         return false;
       return true;
     });
-  }, [products, query, catFilter]);
+  }, [products, query, catFilter, visFilter]);
+
+  const visibleCount = useMemo(
+    () => products.filter(isStorefrontVisible).length,
+    [products]
+  );
+  const hiddenCount = products.length - visibleCount;
 
   const totalOrderRevenue = useMemo(
     () =>
@@ -815,6 +863,19 @@ export default function AdminDashboardPage() {
                   </option>
                 ))}
               </select>
+
+              <select
+                value={visFilter}
+                onChange={(e) => {
+                  setVisFilter(e.target.value as "all" | "visible" | "hidden");
+                  setPageLimit(30);
+                }}
+                className="rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-4 py-2.5 text-sm font-semibold"
+              >
+                <option value="all">All Status ({products.length})</option>
+                <option value="visible">Visible ({visibleCount})</option>
+                <option value="hidden">Hidden ({hiddenCount})</option>
+              </select>
             </div>
 
             {/* Product Table */}
@@ -827,14 +888,20 @@ export default function AdminDashboardPage() {
                     <th className="py-3 px-2">Price</th>
                     <th className="py-3 px-2 text-center">Top Pick</th>
                     <th className="py-3 px-2 text-center">Stock</th>
+                    <th className="py-3 px-2 text-center">Visibility</th>
                     <th className="py-3 px-2 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70 text-sm">
-                  {filteredProducts.slice(0, pageLimit).map((prod) => (
+                  {filteredProducts.slice(0, pageLimit).map((prod) => {
+                    const isVisible = isStorefrontVisible(prod);
+                    const hasCustom = hasCustomProductPhoto(prod);
+                    return (
                     <tr
                       key={prod.id}
-                      className="hover:bg-slate-50/80 dark:hover:bg-slate-900/40 transition-colors"
+                      className={`hover:bg-slate-50/80 dark:hover:bg-slate-900/40 transition-colors ${
+                        !isVisible ? "opacity-65" : ""
+                      }`}
                     >
                       <td className="py-3 px-2">
                         <div className="flex items-center gap-3">
@@ -850,7 +917,7 @@ export default function AdminDashboardPage() {
                             </p>
                             <p className="text-xs font-mono text-slate-400">
                               {prod.code}
-                              {prod.imageUrl ? " • 📷 Custom Photo" : ""}
+                              {hasCustom ? " • Custom Photo" : " • Default"}
                             </p>
                           </div>
                         </div>
@@ -892,6 +959,34 @@ export default function AdminDashboardPage() {
                           {prod.inStock ? "In Stock" : "Sold Out"}
                         </button>
                       </td>
+                      <td className="py-3 px-2 text-center">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleVisibility(prod)}
+                          title={
+                            isVisible
+                              ? "Click to hide from website"
+                              : "Click to show on website"
+                          }
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold transition-colors ${
+                            isVisible
+                              ? "bg-teal-100 text-teal-800 hover:bg-teal-200 dark:bg-teal-950/70 dark:text-teal-300"
+                              : "bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-300"
+                          }`}
+                        >
+                          {isVisible ? (
+                            <>
+                              <Eye className="w-3 h-3" />
+                              <span>Visible</span>
+                            </>
+                          ) : (
+                            <>
+                              <EyeOff className="w-3 h-3" />
+                              <span>Hidden</span>
+                            </>
+                          )}
+                        </button>
+                      </td>
                       <td className="py-3 px-2 text-right">
                         <div className="inline-flex items-center gap-1">
                           <button
@@ -916,7 +1011,8 @@ export default function AdminDashboardPage() {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -1547,6 +1643,21 @@ export default function AdminDashboardPage() {
                     className="w-4 h-4 accent-mint rounded"
                   />
                   <span>In Stock</span>
+                </label>
+
+                <label className="inline-flex items-center gap-2 cursor-pointer text-sm font-bold">
+                  <input
+                    type="checkbox"
+                    checked={isStorefrontVisible(editingProduct)}
+                    onChange={(e) =>
+                      setEditingProduct({
+                        ...editingProduct,
+                        hidden: !e.target.checked,
+                      })
+                    }
+                    className="w-4 h-4 accent-teal-600 rounded"
+                  />
+                  <span>Visible on Website</span>
                 </label>
               </div>
 
